@@ -17,7 +17,7 @@ public class CorsConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         configuration.setAllowedOriginPatterns(List.of(
-                "http://localhost:*"
+                "http://localhost:*", "https://*.vercel.app"
         ));
         configuration.setAllowedMethods(List.of(
                 "GET",
