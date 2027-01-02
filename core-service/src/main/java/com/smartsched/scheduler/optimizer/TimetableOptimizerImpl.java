@@ -125,7 +125,8 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
             if (isSlotFree(
                     entry,
                     timetable,
-                    newPeriod
+                    newPeriod,
+                    context
             )) {
 
                 System.out.println(
@@ -149,8 +150,13 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
     private boolean isSlotFree(
             TimetableEntry entry,
             List<TimetableEntry> timetable,
-            int newPeriod
+            int newPeriod,
+            SchedulerContext context
     ) {
+
+        if (isBookedElsewhere(context, entry, entry.getDay(), newPeriod)) {
+            return false;
+        }
 
         for (TimetableEntry other : timetable) {
 
@@ -314,14 +320,16 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
                 first,
                 second,
                 second.getPeriodNumber(),
-                timetable
+                timetable,
+                context
         )
                 &&
                 isSlotFreeForSwap(
                         second,
                         first,
                         first.getPeriodNumber(),
-                        timetable
+                        timetable,
+                        context
                 );
     }
 
@@ -329,8 +337,13 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
             TimetableEntry moving,
             TimetableEntry swappingWith,
             int newPeriod,
-            List<TimetableEntry> timetable
+            List<TimetableEntry> timetable,
+            SchedulerContext context
     ) {
+
+        if (isBookedElsewhere(context, moving, moving.getDay(), newPeriod)) {
+            return false;
+        }
 
         for (TimetableEntry other : timetable) {
 
@@ -423,7 +436,8 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
                                 entry,
                                 timetable,
                                 day,
-                                period
+                                period,
+                                context
                         )) {
                             continue;
                         }
@@ -472,8 +486,13 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
             TimetableEntry moving,
             List<TimetableEntry> timetable,
             WorkingDay day,
-            int period
+            int period,
+            SchedulerContext context
     ) {
+
+        if (isBookedElsewhere(context, moving, day, period)) {
+            return false;
+        }
 
         for (TimetableEntry other : timetable) {
 
@@ -503,6 +522,17 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
         }
 
         return true;
+    }
+
+    private boolean isBookedElsewhere(
+            SchedulerContext context,
+            TimetableEntry entry,
+            WorkingDay day,
+            int period
+    ) {
+        return context != null
+                && (context.isFacultyBookedElsewhere(entry.getFaculty().getId(), day, period)
+                || context.isRoomBookedElsewhere(entry.getRoom().getId(), day, period));
     }
 
 }

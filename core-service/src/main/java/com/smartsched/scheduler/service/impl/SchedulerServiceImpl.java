@@ -350,6 +350,43 @@ public class SchedulerServiceImpl implements SchedulerService {
                         .collect(Collectors.toSet());
 
         /*
+         * Load existing timetable entries
+         * belonging to other classes (this class's old entries were
+         * already deleted and flushed above).
+         *
+         * This is important because faculty and room
+         * conflicts can exist across departments.
+         */
+        List<TimetableEntry> existingEntries =
+                timetableRepository.findByAcademicYear(
+                        academicYear
+                );
+
+        Set<String> bookedFacultySlots = existingEntries.stream()
+                .filter(entry -> entry.getFaculty() != null
+                        && entry.getFaculty().getId() != null
+                        && entry.getDay() != null
+                        && entry.getPeriodNumber() != null)
+                .map(entry -> SchedulerContext.slotKey(
+                        entry.getFaculty().getId(),
+                        entry.getDay(),
+                        entry.getPeriodNumber()
+                ))
+                .collect(Collectors.toUnmodifiableSet());
+
+        Set<String> bookedRoomSlots = existingEntries.stream()
+                .filter(entry -> entry.getRoom() != null
+                        && entry.getRoom().getId() != null
+                        && entry.getDay() != null
+                        && entry.getPeriodNumber() != null)
+                .map(entry -> SchedulerContext.slotKey(
+                        entry.getRoom().getId(),
+                        entry.getDay(),
+                        entry.getPeriodNumber()
+                ))
+                .collect(Collectors.toUnmodifiableSet());
+
+        /*
          * Build scheduler context.
          */
         SchedulerContext context =
@@ -359,6 +396,8 @@ public class SchedulerServiceImpl implements SchedulerService {
                         .assignments(assignments)
                         .rooms(roomRepository.findAll())
                         .unavailableFacultySlots(unavailableFacultySlots)
+                        .bookedFacultySlots(bookedFacultySlots)
+                        .bookedRoomSlots(bookedRoomSlots)
                         .workingDays(
                                 WorkingDay.values().length
                         )
@@ -372,27 +411,17 @@ public class SchedulerServiceImpl implements SchedulerService {
         SchedulerState state =
                 new SchedulerState();
 
-
-        /*
-         * Load existing timetable entries
-         * belonging to other classes.
-         *
-         * This is important because faculty and room
-         * conflicts can exist across departments.
-         */
-        state.loadExisting(
-                timetableRepository.findByAcademicYear(
-                        academicYear
-                )
-        );
+        state.loadExisting(existingEntries);
 
         log.info(
-                "Scheduler data loaded for class {} in {} ms ({} assignments, {} rooms, {} unavailable slots)",
+                "Scheduler data loaded for class {} in {} ms ({} assignments, {} rooms, {} unavailable slots, {} booked faculty slots, {} booked room slots)",
                 studentClass.getId(),
                 (System.nanoTime() - startNs) / 1_000_000,
                 assignments.size(),
                 context.getRooms().size(),
-                unavailableFacultySlots.size()
+                unavailableFacultySlots.size(),
+                bookedFacultySlots.size(),
+                bookedRoomSlots.size()
         );
 
 
@@ -452,12 +481,18 @@ public class SchedulerServiceImpl implements SchedulerService {
 
         } catch (DataIntegrityViolationException conflict) {
 
+            Throwable rootCause = conflict.getMostSpecificCause();
+            log.warn(
+                    "Timetable save failed with DataIntegrityViolationException for class {}: {}",
+                    studentClass.getId(),
+                    rootCause != null ? rootCause.getMessage() : conflict.getMessage()
+            );
+
             throw new TimetableGenerationException(
                     "Timetable generation for class "
                             + studentClass.getId()
-                            + " conflicted with another timetable "
-                            + "being generated at the same time "
-                            + "(shared faculty or room slot). "
+                            + " could not be saved because a faculty or room slot "
+                            + "is already booked by another class. "
                             + "Please try generating again.",
                     result.getFailures()
             );

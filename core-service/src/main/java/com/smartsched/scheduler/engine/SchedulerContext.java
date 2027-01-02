@@ -25,18 +25,30 @@ public class SchedulerContext {
 
     private Set<String> unavailableFacultySlots;
 
+    private Set<String> bookedFacultySlots;
+
+    private Set<String> bookedRoomSlots;
+
     private int workingDays;
 
     private int periodsPerDay;
 
     private SchedulerState state;
 
+    public static String slotKey(
+            Long id,
+            WorkingDay day,
+            Integer period
+    ) {
+        return id + "_" + day + "_" + period;
+    }
+
     public static String unavailableSlotKey(
             Long facultyId,
             WorkingDay day,
             Integer period
     ) {
-        return facultyId + "_" + day + "_" + period;
+        return slotKey(facultyId, day, period);
     }
 
     public boolean isFacultyUnavailable(
@@ -46,7 +58,29 @@ public class SchedulerContext {
     ) {
         return unavailableFacultySlots != null
                 && unavailableFacultySlots.contains(
-                unavailableSlotKey(facultyId, day, period)
+                slotKey(facultyId, day, period)
+        );
+    }
+
+    public boolean isFacultyBookedElsewhere(
+            Long facultyId,
+            WorkingDay day,
+            int period
+    ) {
+        return bookedFacultySlots != null
+                && bookedFacultySlots.contains(
+                slotKey(facultyId, day, period)
+        );
+    }
+
+    public boolean isRoomBookedElsewhere(
+            Long roomId,
+            WorkingDay day,
+            int period
+    ) {
+        return bookedRoomSlots != null
+                && bookedRoomSlots.contains(
+                slotKey(roomId, day, period)
         );
     }
 }

@@ -1,6 +1,7 @@
+com\smartsched\CoreServiceApplicationTests.class
+com\smartsched\scheduler\optimizer\CrossClassCollisionTest.class
 com\smartsched\scheduler\job\TimetableJobServiceTest.class
 com\smartsched\scheduler\job\TimetableJobRunnerTest.class
-com\smartsched\CoreServiceApplicationTests.class
 com\smartsched\scheduler\job\TimetableJobRegistryTest.class
 com\smartsched\scheduler\service\impl\SchedulerServiceImplAvailabilityTest.class
 com\smartsched\scheduler\algorithm\PreloadedAvailabilityTest.class

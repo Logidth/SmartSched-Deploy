@@ -2,6 +2,7 @@ package com.smartsched.scheduler.optimizer;
 
 import com.smartsched.facultyavailability.repository.FacultyAvailabilityRepository;
 import com.smartsched.scheduler.config.SchedulerConfig;
+import com.smartsched.scheduler.engine.SchedulerContext;
 import com.smartsched.scheduler.entity.TimetableEntry;
 import com.smartsched.scheduler.enums.WorkingDay;
 import lombok.RequiredArgsConstructor;
@@ -76,6 +77,10 @@ public class SimulatedAnnealingOptimizer {
     private static final int RELOCATE_ATTEMPTS = 8;
 
     public void optimize(List<TimetableEntry> timetable) {
+        optimize(timetable, null);
+    }
+
+    public void optimize(List<TimetableEntry> timetable, SchedulerContext context) {
 
         List<TimetableEntry> movable =
                 timetable.stream()
@@ -110,13 +115,15 @@ public class SimulatedAnnealingOptimizer {
                                 workingDays,
                                 periodsPerDay,
                                 currentScore,
-                                temperature
+                                temperature,
+                                context
                         )
                                 : attemptSwap(
                                 movable,
                                 timetable,
                                 currentScore,
-                                temperature
+                                temperature,
+                                context
                         );
 
                 if (currentScore > bestScore) {
@@ -155,7 +162,8 @@ public class SimulatedAnnealingOptimizer {
             List<WorkingDay> workingDays,
             int periodsPerDay,
             int currentScore,
-            double temperature
+            double temperature,
+            SchedulerContext context
     ) {
 
         TimetableEntry entry =
@@ -189,6 +197,7 @@ public class SimulatedAnnealingOptimizer {
             }
 
             if (isFacultyUnavailable(
+                    context,
                     entry.getFaculty().getId(),
                     targetDay,
                     targetPeriod
@@ -201,7 +210,8 @@ public class SimulatedAnnealingOptimizer {
                     entry,
                     timetable,
                     targetDay,
-                    targetPeriod
+                    targetPeriod,
+                    context
             )) {
                 continue;
             }
@@ -235,7 +245,8 @@ public class SimulatedAnnealingOptimizer {
             List<TimetableEntry> movable,
             List<TimetableEntry> timetable,
             int currentScore,
-            double temperature
+            double temperature,
+            SchedulerContext context
     ) {
 
         TimetableEntry first =
@@ -266,6 +277,7 @@ public class SimulatedAnnealingOptimizer {
         }
 
         if (isFacultyUnavailable(
+                context,
                 first.getFaculty().getId(),
                 secondDay,
                 secondPeriod
@@ -274,6 +286,7 @@ public class SimulatedAnnealingOptimizer {
         }
 
         if (isFacultyUnavailable(
+                context,
                 second.getFaculty().getId(),
                 firstDay,
                 firstPeriod
@@ -282,13 +295,13 @@ public class SimulatedAnnealingOptimizer {
         }
 
         if (!isTargetSlotFree(
-                first, second, timetable, secondDay, secondPeriod
+                first, second, timetable, secondDay, secondPeriod, context
         )) {
             return currentScore;
         }
 
         if (!isTargetSlotFree(
-                second, first, timetable, firstDay, firstPeriod
+                second, first, timetable, firstDay, firstPeriod, context
         )) {
             return currentScore;
         }
@@ -346,8 +359,15 @@ public class SimulatedAnnealingOptimizer {
             TimetableEntry partner,
             List<TimetableEntry> timetable,
             WorkingDay day,
-            int period
+            int period,
+            SchedulerContext context
     ) {
+
+        if (context != null
+                && (context.isFacultyBookedElsewhere(moving.getFaculty().getId(), day, period)
+                || context.isRoomBookedElsewhere(moving.getRoom().getId(), day, period))) {
+            return false;
+        }
 
         for (TimetableEntry other : timetable) {
 
@@ -392,10 +412,14 @@ public class SimulatedAnnealingOptimizer {
     }
 
     private boolean isFacultyUnavailable(
+            SchedulerContext context,
             Long facultyId,
             WorkingDay day,
             int period
     ) {
+        if (context != null) {
+            return context.isFacultyUnavailable(facultyId, day, period);
+        }
         return availabilityRepository
                 .existsByFacultyIdAndDayAndPeriodAndAvailableFalse(
                         facultyId,

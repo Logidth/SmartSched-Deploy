@@ -7,6 +7,7 @@ import com.smartsched.scheduler.algorithm.CandidateGenerator;
 import com.smartsched.scheduler.algorithm.ScheduleCandidate;
 import com.smartsched.scheduler.entity.TimetableEntry;
 import com.smartsched.scheduler.enums.TimetableStatus;
+import com.smartsched.scheduler.enums.WorkingDay;
 import com.smartsched.scheduler.optimizer.TimetableOptimizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -265,8 +266,17 @@ public class SchedulerEngineImpl implements SchedulerEngine {
         /*
          * Final optimization pass - runs over whatever was
          * successfully placed, even if some subjects failed.
+         * Snapshot positions first so we can restore the valid
+         * unoptimized timetable if any collision is detected.
          */
         if (!timetable.isEmpty()) {
+
+            List<WorkingDay> snapshotDays = new ArrayList<>(timetable.size());
+            List<Integer> snapshotPeriods = new ArrayList<>(timetable.size());
+            for (TimetableEntry entry : timetable) {
+                snapshotDays.add(entry.getDay());
+                snapshotPeriods.add(entry.getPeriodNumber());
+            }
 
             long optimizerStartNs = System.nanoTime();
             optimizer.optimize(
@@ -274,6 +284,18 @@ public class SchedulerEngineImpl implements SchedulerEngine {
                     context,
                     state
             );
+
+            if (hasAnyCollision(timetable, context)) {
+                log.warn(
+                        "Optimizer introduced a slot collision for class {}; restoring pre-optimization timetable",
+                        context.getStudentClass().getId()
+                );
+                for (int i = 0; i < timetable.size(); i++) {
+                    timetable.get(i).setDay(snapshotDays.get(i));
+                    timetable.get(i).setPeriodNumber(snapshotPeriods.get(i));
+                }
+            }
+
             log.info(
                     "Scheduler optimizer finished for class {} in {} ms",
                     context.getStudentClass().getId(),
@@ -307,6 +329,34 @@ public class SchedulerEngineImpl implements SchedulerEngine {
         return result;
     }
 
+
+    private boolean hasAnyCollision(
+            List<TimetableEntry> timetable,
+            SchedulerContext context
+    ) {
+        Set<String> classSlots = new HashSet<>();
+        Set<String> facultySlots = new HashSet<>();
+        Set<String> roomSlots = new HashSet<>();
+
+        for (TimetableEntry entry : timetable) {
+            WorkingDay day = entry.getDay();
+            int period = entry.getPeriodNumber();
+            Long classId = entry.getStudentClass().getId();
+            Long facultyId = entry.getFaculty().getId();
+            Long roomId = entry.getRoom().getId();
+
+            if (context.isFacultyBookedElsewhere(facultyId, day, period)
+                    || context.isRoomBookedElsewhere(roomId, day, period)) {
+                return true;
+            }
+            if (!classSlots.add(SchedulerContext.slotKey(classId, day, period))
+                    || !facultySlots.add(SchedulerContext.slotKey(facultyId, day, period))
+                    || !roomSlots.add(SchedulerContext.slotKey(roomId, day, period))) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * Keeps the first entry seen for each (day, period) slot and drops
