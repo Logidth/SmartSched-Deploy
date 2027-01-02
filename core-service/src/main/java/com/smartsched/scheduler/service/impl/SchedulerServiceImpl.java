@@ -12,6 +12,7 @@ import com.smartsched.faculty.entity.Faculty;
 import com.smartsched.faculty.repository.FacultyRepository;
 import com.smartsched.facultyassignment.entity.FacultyAssignment;
 import com.smartsched.facultyassignment.repository.FacultyAssignmentRepository;
+import com.smartsched.facultyavailability.repository.FacultyAvailabilityRepository;
 import com.smartsched.leave.repository.LeaveRequestRepository;
 import com.smartsched.notification.enums.NotificationType;
 import com.smartsched.notification.service.NotificationService;
@@ -35,6 +36,7 @@ import com.smartsched.studentclass.repository.StudentClassRepository;
 import com.smartsched.subject.entity.Subject;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -44,8 +46,10 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SchedulerServiceImpl implements SchedulerService {
@@ -53,6 +57,8 @@ public class SchedulerServiceImpl implements SchedulerService {
     private final SchedulerEngine schedulerEngine;
 
     private final FacultyAssignmentRepository facultyAssignmentRepository;
+
+    private final FacultyAvailabilityRepository facultyAvailabilityRepository;
 
     private final RoomRepository roomRepository;
 
@@ -200,6 +206,8 @@ public class SchedulerServiceImpl implements SchedulerService {
             GenerateTimetableRequest request
     ) {
 
+        long startNs = System.nanoTime();
+
         StudentClass studentClass =
                 getStudentClass(
                         request.getStudentClassId()
@@ -324,6 +332,24 @@ public class SchedulerServiceImpl implements SchedulerService {
 
 
         /*
+         * Preload unavailable faculty slots once for the entire run.
+         */
+        Set<String> unavailableFacultySlots =
+                facultyAvailabilityRepository
+                        .findByAvailableFalse()
+                        .stream()
+                        .filter(fa -> fa.getFaculty() != null
+                                && fa.getFaculty().getId() != null
+                                && fa.getDay() != null
+                                && fa.getPeriod() != null)
+                        .map(fa -> SchedulerContext.unavailableSlotKey(
+                                fa.getFaculty().getId(),
+                                fa.getDay(),
+                                fa.getPeriod()
+                        ))
+                        .collect(Collectors.toSet());
+
+        /*
          * Build scheduler context.
          */
         SchedulerContext context =
@@ -332,6 +358,7 @@ public class SchedulerServiceImpl implements SchedulerService {
                         .academicYear(academicYear)
                         .assignments(assignments)
                         .rooms(roomRepository.findAll())
+                        .unavailableFacultySlots(unavailableFacultySlots)
                         .workingDays(
                                 WorkingDay.values().length
                         )
@@ -357,6 +384,15 @@ public class SchedulerServiceImpl implements SchedulerService {
                 timetableRepository.findByAcademicYear(
                         academicYear
                 )
+        );
+
+        log.info(
+                "Scheduler data loaded for class {} in {} ms ({} assignments, {} rooms, {} unavailable slots)",
+                studentClass.getId(),
+                (System.nanoTime() - startNs) / 1_000_000,
+                assignments.size(),
+                context.getRooms().size(),
+                unavailableFacultySlots.size()
         );
 
 
@@ -407,6 +443,7 @@ public class SchedulerServiceImpl implements SchedulerService {
          * slot - so the caller gets a clear, retryable message
          * instead of a raw 500 with a Hibernate stack trace.
          */
+        long saveStartNs = System.nanoTime();
         try {
 
             timetableRepository.saveAll(
@@ -425,6 +462,13 @@ public class SchedulerServiceImpl implements SchedulerService {
                     result.getFailures()
             );
         }
+
+        log.info(
+                "Scheduler save finished for class {} in {} ms ({} entries saved)",
+                studentClass.getId(),
+                (System.nanoTime() - saveStartNs) / 1_000_000,
+                generatedEntries.size()
+        );
 
 
         /*

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Component
@@ -34,7 +35,9 @@ public class CandidateGenerator {
             Faculty faculty,
             Subject subject,
             AcademicYear academicYear,
-            SchedulerState state
+            SchedulerState state,
+            List<Room> availableRooms,
+            Set<String> unavailableFacultySlots
     ) {
 
         List<ScheduleCandidate> candidates = new ArrayList<>();
@@ -46,17 +49,17 @@ public class CandidateGenerator {
 
         /*
          * -----------------------------------------
-         * BUILD ROOM LIST
+         * BUILD ROOM LIST (from preloaded context rooms)
          * -----------------------------------------
          */
 
+        List<Room> allRooms = availableRooms != null ? availableRooms : List.of();
         List<Room> rooms = new ArrayList<>();
 
         if (subject.getRequiresLabRoom()) {
 
             rooms.addAll(
-                    roomRepository.findAll()
-                            .stream()
+                    allRooms.stream()
                             .filter(room ->
                                     room.getRoomType() == RoomType.LAB)
                             .toList()
@@ -85,8 +88,7 @@ public class CandidateGenerator {
                 rooms.add(preferred);
             }
 
-            roomRepository.findAll()
-                    .stream()
+            allRooms.stream()
                     .filter(room ->
                             preferred == null ||
                                     !room.getId()
@@ -303,7 +305,8 @@ public class CandidateGenerator {
                                 room,
                                 day,
                                 currentPeriod,
-                                state
+                                state,
+                                unavailableFacultySlots
                         )) {
 
                             log.debug(

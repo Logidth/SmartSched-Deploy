@@ -124,4 +124,52 @@ class TimetableJobRegistryTest {
         assertTrue(registry.get(recentCompleted.getJobId()).isPresent());
         assertTrue(registry.get(activeJob.getJobId()).isPresent());
     }
+
+    @Test
+    void lateMarkCompletedOnFailedJobIsIgnored() {
+        TimetableJob job = registry.create(1L, 10L, "admin1");
+        registry.markFailed(job.getJobId(), "Timed out");
+
+        TimetableGenerationResponse lateResult = TimetableGenerationResponse.builder()
+                .entries(List.of())
+                .failures(List.of())
+                .build();
+
+        TimetableJob afterLateComplete =
+                registry.markCompleted(job.getJobId(), lateResult).orElseThrow();
+
+        assertEquals(JobStatus.FAILED, afterLateComplete.getStatus());
+        assertEquals("Timed out", afterLateComplete.getErrorMessage());
+        assertNull(afterLateComplete.getResult());
+    }
+
+    @Test
+    void watchdogExpiresStaleActiveJobOnGetAndReleasesSlot() {
+        LocalDateTime createdAt = LocalDateTime.now().minusMinutes(20);
+        TimetableJob stale = registry.create(1L, 10L, "admin1", createdAt);
+
+        TimetableJob expired = registry.get(stale.getJobId(), LocalDateTime.now()).orElseThrow();
+        assertEquals(JobStatus.FAILED, expired.getStatus());
+        assertNotNull(expired.getFinishedAt());
+        assertTrue(expired.getErrorMessage().contains("15 minutes"));
+
+        // Slot is released so a fresh job can now be created.
+        TimetableJob next = registry.create(1L, 10L, "admin1", LocalDateTime.now());
+        assertNotEquals(stale.getJobId(), next.getJobId());
+        assertEquals(JobStatus.QUEUED, next.getStatus());
+    }
+
+    @Test
+    void watchdogExpiresStaleActiveJobOnCreate() {
+        LocalDateTime createdAt = LocalDateTime.now().minusMinutes(16);
+        TimetableJob stale = registry.create(1L, 10L, "admin1", createdAt);
+
+        TimetableJob replacement = registry.create(1L, 10L, "admin2", LocalDateTime.now());
+        assertNotEquals(stale.getJobId(), replacement.getJobId());
+        assertEquals(JobStatus.QUEUED, replacement.getStatus());
+
+        TimetableJob oldState = registry.get(stale.getJobId()).orElseThrow();
+        assertEquals(JobStatus.FAILED, oldState.getStatus());
+        assertTrue(oldState.getErrorMessage().contains("15 minutes"));
+    }
 }

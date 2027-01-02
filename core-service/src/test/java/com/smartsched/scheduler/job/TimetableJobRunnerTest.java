@@ -101,4 +101,34 @@ class TimetableJobRunnerTest {
         assertDoesNotThrow(() -> runner.run("missing-id"));
         verifyNoInteractions(schedulerService);
     }
+
+    @Test
+    void runMarksJobFailedAndReleasesSlotOnOutOfMemoryError() {
+        TimetableJob job = registry.create(2L, 20L, "admin1");
+
+        when(schedulerService.generateTimetable(any(GenerateTimetableRequest.class)))
+                .thenThrow(new OutOfMemoryError("Java heap space"));
+
+        assertThrows(OutOfMemoryError.class, () -> runner.run(job.getJobId()));
+
+        TimetableJob failed = registry.get(job.getJobId()).orElseThrow();
+        assertEquals(JobStatus.FAILED, failed.getStatus());
+        assertNotNull(failed.getFinishedAt());
+        assertTrue(failed.getErrorMessage().contains("OutOfMemoryError"));
+
+        // Active slot must be released so a retry can be created.
+        TimetableJob retry = registry.create(2L, 20L, "admin1");
+        assertNotEquals(job.getJobId(), retry.getJobId());
+        assertEquals(JobStatus.QUEUED, retry.getStatus());
+
+        // Late markCompleted on the already-failed job must be ignored.
+        TimetableGenerationResponse lateResult = TimetableGenerationResponse.builder()
+                .entries(List.of())
+                .failures(List.of())
+                .build();
+        TimetableJob stillFailed =
+                registry.markCompleted(job.getJobId(), lateResult).orElseThrow();
+        assertEquals(JobStatus.FAILED, stillFailed.getStatus());
+        assertNull(stillFailed.getResult());
+    }
 }

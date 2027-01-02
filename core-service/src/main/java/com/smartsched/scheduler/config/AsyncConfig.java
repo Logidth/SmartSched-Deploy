@@ -14,8 +14,8 @@ public class AsyncConfig {
 
     /**
      * Bounded executor for asynchronous timetable generation.
-     * The server has only 512 MB RAM, so concurrency is capped at 2
-     * threads with a small queue of 10 pending jobs.
+     * Capped at 1 thread (queue of 10) to avoid cross-class faculty/room
+     * collisions and keep peak heap usage low on the 256 MB heap instance.
      * Wrapped in DelegatingSecurityContextAsyncTaskExecutor so the
      * caller's SecurityContext is propagated to the async thread
      * (required by CurrentUserService / validateDepartmentAccess).
@@ -23,8 +23,8 @@ public class AsyncConfig {
     @Bean(name = "schedulerTaskExecutor")
     public Executor schedulerTaskExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(2);
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
         executor.setQueueCapacity(10);
         executor.setThreadNamePrefix("sched-");
         executor.initialize();

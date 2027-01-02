@@ -3,6 +3,7 @@ package com.smartsched.scheduler.algorithm;
 import com.smartsched.faculty.entity.Faculty;
 import com.smartsched.facultyavailability.repository.FacultyAvailabilityRepository;
 import com.smartsched.room.entity.Room;
+import com.smartsched.scheduler.engine.SchedulerContext;
 import com.smartsched.scheduler.engine.SchedulerState;
 import com.smartsched.scheduler.engine.SchedulerValidator;
 import com.smartsched.scheduler.enums.WorkingDay;
@@ -11,6 +12,8 @@ import com.smartsched.subject.entity.Subject;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+
+import java.util.Set;
 
 @Slf4j
 @Component
@@ -42,7 +45,8 @@ public class ConstraintChecker {
             WorkingDay day,
             int period,
             SchedulerState state,
-            Subject subject
+            Subject subject,
+            Set<String> unavailableFacultySlots
     ) {
 
         // FIX: Check room type compatibility with subject type
@@ -57,32 +61,15 @@ public class ConstraintChecker {
             return false;
         }
 
-        // Check faculty availability
-        if (availabilityRepository
-                .existsByFacultyIdAndDayAndPeriodAndAvailableFalse(
-                        faculty.getId(),
-                        day,
-                        period
-                )) {
+        // Check in-memory resource availability before availability lookup
+        if (!state.isClassFree(studentClass.getId(), day, period)
+                || !state.isFacultyFree(faculty.getId(), day, period)
+                || !state.isRoomFree(room.getId(), day, period)) {
             return false;
         }
 
-        // Check resource availability
-        return state.isClassFree(
-                studentClass.getId(),
-                day,
-                period
-        )
-                && state.isFacultyFree(
-                faculty.getId(),
-                day,
-                period
-        )
-                && state.isRoomFree(
-                room.getId(),
-                day,
-                period
-        );
+        // Check preloaded faculty availability
+        return !isFacultyUnavailable(faculty.getId(), day, period, unavailableFacultySlots);
     }
 
     /**
@@ -96,6 +83,7 @@ public class ConstraintChecker {
      * @param day The day of the week
      * @param period The period number
      * @param state Current scheduler state
+     * @param unavailableFacultySlots Preloaded unavailable faculty slots
      * @return true if resources are available, false otherwise
      */
     public boolean canAllocate(
@@ -104,33 +92,29 @@ public class ConstraintChecker {
             Room room,
             WorkingDay day,
             int period,
-            SchedulerState state
+            SchedulerState state,
+            Set<String> unavailableFacultySlots
     ) {
-        // Check faculty availability
-        if (availabilityRepository
-                .existsByFacultyIdAndDayAndPeriodAndAvailableFalse(
-                        faculty.getId(),
-                        day,
-                        period
-                )) {
+        // Check in-memory resource availability before availability lookup
+        if (!state.isClassFree(studentClass.getId(), day, period)
+                || !state.isFacultyFree(faculty.getId(), day, period)
+                || !state.isRoomFree(room.getId(), day, period)) {
             return false;
         }
 
-        // Check resource availability
-        return state.isClassFree(
-                studentClass.getId(),
-                day,
-                period
-        )
-                && state.isFacultyFree(
-                faculty.getId(),
-                day,
-                period
-        )
-                && state.isRoomFree(
-                room.getId(),
-                day,
-                period
+        // Check preloaded faculty availability
+        return !isFacultyUnavailable(faculty.getId(), day, period, unavailableFacultySlots);
+    }
+
+    private boolean isFacultyUnavailable(
+            Long facultyId,
+            WorkingDay day,
+            int period,
+            Set<String> unavailableFacultySlots
+    ) {
+        return unavailableFacultySlots != null
+                && unavailableFacultySlots.contains(
+                SchedulerContext.unavailableSlotKey(facultyId, day, period)
         );
     }
 }

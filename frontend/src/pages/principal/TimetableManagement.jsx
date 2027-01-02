@@ -57,6 +57,7 @@ const TimetableManagement = () => {
 
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
+    const [notice, setNotice] = useState("");
 
     const pollTimerRef = useRef(null);
     const isMountedRef = useRef(true);
@@ -170,6 +171,7 @@ const TimetableManagement = () => {
 
             setError("");
             setMessage("");
+            setNotice("");
             setValidation(null);
             setFailures([]);
 
@@ -224,9 +226,10 @@ const TimetableManagement = () => {
                 clearPollTimer();
                 setGenerating(false);
                 setJobStatus("");
-                setError(
-                    "Timetable generation is taking longer than expected. " +
-                    "Please check again shortly."
+                setNotice(
+                    `Timetable generation (job ${jobId}) is still running on the server ` +
+                    `(live status updates paused after 10 minutes). ` +
+                    `Click "Generate Timetable" again to reattach to this job.`
                 );
                 return;
             }
@@ -356,6 +359,7 @@ const TimetableManagement = () => {
 
             setError("");
             setMessage("");
+            setNotice("");
             setValidation(null);
             setFailures([]);
 
@@ -667,6 +671,23 @@ const TimetableManagement = () => {
             </Typography>
 
 
+            {/* NOTICE (e.g. poll paused while job still runs) */}
+
+            {notice && (
+
+                <Alert
+                    severity="info"
+                    sx={{ mb: 2 }}
+                    onClose={() => setNotice("")}
+                >
+
+                    {notice}
+
+                </Alert>
+
+            )}
+
+
             {/* ERROR */}
 
             {error && (
@@ -803,6 +824,8 @@ const TimetableManagement = () => {
                         setError("");
 
                         setMessage("");
+
+                        setNotice("");
 
                     }}
                     sx={{

@@ -32,6 +32,10 @@ public class TimetableJobRunner {
 
     @Async("schedulerTaskExecutor")
     public void run(String jobId) {
+        long startNs = System.nanoTime();
+        boolean terminal = false;
+        String finalStatus = "MISSING";
+
         try {
             Optional<TimetableJob> maybeJob = jobRegistry.get(jobId);
             if (maybeJob.isEmpty()) {
@@ -40,6 +44,12 @@ public class TimetableJobRunner {
             }
 
             TimetableJob job = maybeJob.get();
+            log.info(
+                    "Timetable generation job {} started (class={}, academicYear={})",
+                    jobId,
+                    job.getStudentClassId(),
+                    job.getAcademicYearId()
+            );
             jobRegistry.markRunning(jobId);
 
             GenerateTimetableRequest request = new GenerateTimetableRequest();
@@ -49,15 +59,49 @@ public class TimetableJobRunner {
             TimetableGenerationResponse response =
                     schedulerService.generateTimetable(request);
 
-            jobRegistry.markCompleted(jobId, response);
-        } catch (Exception ex) {
-            String message = toUserFriendlyMessage(jobId, ex);
+            Optional<TimetableJob> updated = jobRegistry.markCompleted(jobId, response);
+            terminal = true;
+            finalStatus = updated.map(j -> j.getStatus().name()).orElse("COMPLETED");
+        } catch (Throwable ex) {
+            String message = ex instanceof Exception e
+                    ? toUserFriendlyMessage(jobId, e)
+                    : buildErrorMessage(jobId, ex);
             try {
-                jobRegistry.markFailed(jobId, message);
-            } catch (Exception registryEx) {
+                Optional<TimetableJob> updated = jobRegistry.markFailed(jobId, message);
+                terminal = true;
+                finalStatus = updated.map(j -> j.getStatus().name()).orElse("FAILED");
+            } catch (Throwable registryEx) {
                 log.error("Failed to record FAILED status for job {}", jobId, registryEx);
             }
+            if (ex instanceof Error err) {
+                throw err;
+            }
+        } finally {
+            if (!terminal) {
+                try {
+                    jobRegistry.markFailed(
+                            jobId,
+                            "Timetable generation did not complete. Please try again."
+                    );
+                    finalStatus = "FAILED";
+                } catch (Throwable registryEx) {
+                    log.error("Failed to finalize job {} in finally block", jobId, registryEx);
+                }
+            }
+            log.info(
+                    "Timetable generation job {} finished with status {} in {} ms",
+                    jobId,
+                    finalStatus,
+                    (System.nanoTime() - startNs) / 1_000_000
+            );
         }
+    }
+
+    private String buildErrorMessage(String jobId, Throwable err) {
+        log.error("Timetable generation job {} aborted due to fatal error", jobId, err);
+        return "Timetable generation aborted due to a server error ("
+                + err.getClass().getSimpleName()
+                + "). Please try again.";
     }
 
     private String toUserFriendlyMessage(String jobId, Exception ex) {

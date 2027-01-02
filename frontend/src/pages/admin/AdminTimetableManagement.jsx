@@ -57,6 +57,7 @@ const AdminTimetableManagement = () => {
 
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
+    const [notice, setNotice] = useState("");
 
     const pollTimerRef = useRef(null);
     const isMountedRef = useRef(true);
@@ -158,6 +159,7 @@ const AdminTimetableManagement = () => {
 
             setError("");
             setMessage("");
+            setNotice("");
             setValidation(null);
             setFailures([]);
 
@@ -200,9 +202,10 @@ const AdminTimetableManagement = () => {
                 clearPollTimer();
                 setGenerating(false);
                 setJobStatus("");
-                setError(
-                    "Timetable generation is taking longer than expected. " +
-                    "Please check again shortly."
+                setNotice(
+                    `Timetable generation (job ${jobId}) is still running on the server ` +
+                    `(live status updates paused after 10 minutes). ` +
+                    `Click "Generate Timetable" again to reattach to this job.`
                 );
                 return;
             }
@@ -325,6 +328,7 @@ const AdminTimetableManagement = () => {
 
             setError("");
             setMessage("");
+            setNotice("");
             setValidation(null);
             setFailures([]);
 
@@ -640,6 +644,18 @@ const AdminTimetableManagement = () => {
 
             )}
 
+            {notice && (
+
+                <Alert
+                    severity="info"
+                    sx={{ mb: 2 }}
+                    onClose={() => setNotice("")}
+                >
+                    {notice}
+                </Alert>
+
+            )}
+
             {error && (
 
                 <Alert
@@ -732,6 +748,7 @@ const AdminTimetableManagement = () => {
                         setFailures([]);
                         setError("");
                         setMessage("");
+                        setNotice("");
 
                     }}
                     sx={{ minWidth: 280 }}

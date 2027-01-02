@@ -9,6 +9,7 @@ import com.smartsched.scheduler.entity.TimetableEntry;
 import com.smartsched.scheduler.enums.TimetableStatus;
 import com.smartsched.scheduler.optimizer.TimetableOptimizer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
@@ -46,6 +47,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * exactly which remaining hours are stuck instead of discarding a
  * mostly-successful attempt) is the sole implementation again.
  */
+@Slf4j
 @Primary
 @Component
 @RequiredArgsConstructor
@@ -202,6 +204,7 @@ public class SchedulerEngineImpl implements SchedulerEngine {
          * exhausted / no free slot) - at that point we stop and
          * report a failure for whatever is left, exactly as before.
          */
+        long engineStartNs = System.nanoTime();
         boolean progress = true;
 
         while (progress && !active.isEmpty()) {
@@ -251,16 +254,30 @@ public class SchedulerEngineImpl implements SchedulerEngine {
         }
 
 
+        log.info(
+                "Scheduler engine finished for class {} in {} ms ({} entries placed, {} workloads left)",
+                context.getStudentClass().getId(),
+                (System.nanoTime() - engineStartNs) / 1_000_000,
+                timetable.size(),
+                active.size()
+        );
+
         /*
          * Final optimization pass - runs over whatever was
          * successfully placed, even if some subjects failed.
          */
         if (!timetable.isEmpty()) {
 
+            long optimizerStartNs = System.nanoTime();
             optimizer.optimize(
                     timetable,
                     context,
                     state
+            );
+            log.info(
+                    "Scheduler optimizer finished for class {} in {} ms",
+                    context.getStudentClass().getId(),
+                    (System.nanoTime() - optimizerStartNs) / 1_000_000
             );
         }
 
@@ -441,7 +458,9 @@ public class SchedulerEngineImpl implements SchedulerEngine {
                             faculty,
                             workload.getSubject(),
                             context.getAcademicYear(),
-                            state
+                            state,
+                            context.getRooms(),
+                            context.getUnavailableFacultySlots()
                     );
 
 

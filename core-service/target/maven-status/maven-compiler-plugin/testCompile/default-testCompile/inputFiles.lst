@@ -1,4 +1,6 @@
 D:\SmartSchedNew\core-service\src\test\java\com\smartsched\CoreServiceApplicationTests.java
+D:\SmartSchedNew\core-service\src\test\java\com\smartsched\scheduler\algorithm\PreloadedAvailabilityTest.java
 D:\SmartSchedNew\core-service\src\test\java\com\smartsched\scheduler\job\TimetableJobRegistryTest.java
 D:\SmartSchedNew\core-service\src\test\java\com\smartsched\scheduler\job\TimetableJobRunnerTest.java
 D:\SmartSchedNew\core-service\src\test\java\com\smartsched\scheduler\job\TimetableJobServiceTest.java
+D:\SmartSchedNew\core-service\src\test\java\com\smartsched\scheduler\service\impl\SchedulerServiceImplAvailabilityTest.java

@@ -28,16 +28,19 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
 
         optimizeLatePeriods(
                 timetable,
+                context,
                 state
         );
 
         optimizeAcrossDays(
                 timetable,
+                context,
                 state
         );
 
         optimizeBySwapping(
-                timetable
+                timetable,
+                context
         );
     }
 
@@ -59,20 +62,18 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
     }
 
     private boolean isFacultyUnavailable(
+            SchedulerContext context,
             Long facultyId,
             WorkingDay day,
             int period
     ) {
-        return availabilityRepository
-                .existsByFacultyIdAndDayAndPeriodAndAvailableFalse(
-                        facultyId,
-                        day,
-                        period
-                );
+        return context != null
+                && context.isFacultyUnavailable(facultyId, day, period);
     }
 
     private void optimizeLatePeriods(
             List<TimetableEntry> timetable,
+            SchedulerContext context,
             SchedulerState state
     ) {
 
@@ -87,6 +88,7 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
                 moveEarlier(
                         entry,
                         timetable,
+                        context,
                         state
                 );
 
@@ -99,6 +101,7 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
     private void moveEarlier(
             TimetableEntry entry,
             List<TimetableEntry> timetable,
+            SchedulerContext context,
             SchedulerState state
     ) {
 
@@ -111,6 +114,7 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
             }
 
             if (isFacultyUnavailable(
+                    context,
                     entry.getFaculty().getId(),
                     entry.getDay(),
                     newPeriod
@@ -185,7 +189,8 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
     }
 
     private void optimizeBySwapping(
-            List<TimetableEntry> timetable
+            List<TimetableEntry> timetable,
+            SchedulerContext context
     ) {
 
         boolean improved = true;
@@ -218,7 +223,7 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
                     }
 
                     // Check if swap is valid
-                    if (!canSwap(first, second, timetable)) {
+                    if (!canSwap(first, second, timetable, context)) {
                         continue;
                     }
 
@@ -269,7 +274,8 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
     private boolean canSwap(
             TimetableEntry first,
             TimetableEntry second,
-            List<TimetableEntry> timetable
+            List<TimetableEntry> timetable,
+            SchedulerContext context
     ) {
 
         if (first.getDay() != second.getDay())
@@ -287,6 +293,7 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
         }
 
         if (isFacultyUnavailable(
+                context,
                 first.getFaculty().getId(),
                 second.getDay(),
                 second.getPeriodNumber()
@@ -295,6 +302,7 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
         }
 
         if (isFacultyUnavailable(
+                context,
                 second.getFaculty().getId(),
                 first.getDay(),
                 first.getPeriodNumber()
@@ -360,6 +368,7 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
 
     private void optimizeAcrossDays(
             List<TimetableEntry> timetable,
+            SchedulerContext context,
             SchedulerState state
     ) {
 
@@ -402,6 +411,7 @@ public class TimetableOptimizerImpl implements TimetableOptimizer {
                         }
 
                         if (isFacultyUnavailable(
+                                context,
                                 entry.getFaculty().getId(),
                                 day,
                                 period
