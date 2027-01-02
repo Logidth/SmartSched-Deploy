@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import {
     Box,
@@ -16,7 +16,8 @@ import {
 import TimetableGrid from "../../components/timetable/TimetableGrid";
 
 import {
-    generateTimetable,
+    startGenerateTimetable,
+    getGenerationJob,
     getTimetable,
     deleteTimetable,
     deleteAllTimetablesForBranch,
@@ -32,6 +33,9 @@ import {
 } from "../../services/academicYearService";
 
 
+const POLL_INTERVAL_MS = 2000;
+const MAX_POLL_DURATION_MS = 10 * 60 * 1000;
+
 const TimetableManagement = () => {
 
     const [studentClasses, setStudentClasses] = useState([]);
@@ -46,12 +50,33 @@ const TimetableManagement = () => {
 
     const [loading, setLoading] = useState(true);
     const [generating, setGenerating] = useState(false);
+    const [jobStatus, setJobStatus] = useState("");
     const [deleting, setDeleting] = useState(false);
     const [deletingAll, setDeletingAll] = useState(false);
     const [validating, setValidating] = useState(false);
 
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
+
+    const pollTimerRef = useRef(null);
+    const isMountedRef = useRef(true);
+
+    const clearPollTimer = () => {
+        if (pollTimerRef.current) {
+            clearTimeout(pollTimerRef.current);
+            pollTimerRef.current = null;
+        }
+    };
+
+    useEffect(() => {
+
+        isMountedRef.current = true;
+
+        return () => {
+            isMountedRef.current = false;
+            clearPollTimer();
+        };
+    }, []);
 
 
     // =========================================================
@@ -183,6 +208,131 @@ const TimetableManagement = () => {
     // GENERATE TIMETABLE
     // =========================================================
 
+    const pollGenerationJob = (
+        jobId,
+        targetClassId,
+        targetAcademicYearId,
+        startedAtMs
+    ) => {
+
+        const poll = async () => {
+
+            if (!isMountedRef.current) return;
+
+            if (Date.now() - startedAtMs >= MAX_POLL_DURATION_MS) {
+
+                clearPollTimer();
+                setGenerating(false);
+                setJobStatus("");
+                setError(
+                    "Timetable generation is taking longer than expected. " +
+                    "Please check again shortly."
+                );
+                return;
+            }
+
+            try {
+
+                const job = await getGenerationJob(jobId);
+
+                if (!isMountedRef.current) return;
+
+                const status = job?.status || "";
+                setJobStatus(status);
+
+                if (status === "COMPLETED") {
+
+                    clearPollTimer();
+
+                    const result = job?.result;
+                    const fallbackEntries = Array.isArray(result?.entries)
+                        ? result.entries
+                        : (Array.isArray(result) ? result : []);
+                    const generationFailures = Array.isArray(result?.failures)
+                        ? result.failures
+                        : [];
+
+                    setFailures(generationFailures);
+
+                    if (generationFailures.length > 0) {
+
+                        setMessage(
+                            `Timetable generated, but ${generationFailures.length} `
+                                + `subject(s) could not be fully scheduled. `
+                                + `See the details below.`
+                        );
+
+                    } else {
+
+                        setMessage(
+                            "Timetable generated successfully."
+                        );
+                    }
+
+                    try {
+                        const refreshed = await getTimetable(
+                            targetClassId,
+                            targetAcademicYearId
+                        );
+                        if (isMountedRef.current) {
+                            setTimetable(
+                                Array.isArray(refreshed)
+                                    ? refreshed
+                                    : fallbackEntries
+                            );
+                        }
+                    } catch {
+                        if (isMountedRef.current) {
+                            setTimetable(fallbackEntries);
+                        }
+                    } finally {
+                        if (isMountedRef.current) {
+                            setGenerating(false);
+                            setJobStatus("");
+                        }
+                    }
+
+                    return;
+                }
+
+                if (status === "FAILED") {
+
+                    clearPollTimer();
+                    setGenerating(false);
+                    setJobStatus("");
+                    setError(
+                        job?.errorMessage ||
+                        "Unable to generate timetable."
+                    );
+                    return;
+                }
+
+                pollTimerRef.current = setTimeout(poll, POLL_INTERVAL_MS);
+
+            } catch (err) {
+
+                if (!isMountedRef.current) return;
+
+                console.error(
+                    "Unable to poll timetable generation job:",
+                    err
+                );
+
+                clearPollTimer();
+                setGenerating(false);
+                setJobStatus("");
+                setError(
+                    err.response?.data?.message ||
+                    err.message ||
+                    "Unable to check timetable generation status."
+                );
+            }
+        };
+
+        clearPollTimer();
+        pollTimerRef.current = setTimeout(poll, POLL_INTERVAL_MS);
+    };
+
     const handleGenerate = async () => {
 
         if (!studentClassId || !academicYearId) {
@@ -194,78 +344,71 @@ const TimetableManagement = () => {
             return;
         }
 
+        const targetClassId = studentClassId;
+        const targetAcademicYearId = academicYearId;
+
+        clearPollTimer();
 
         try {
 
             setGenerating(true);
+            setJobStatus("QUEUED");
 
             setError("");
             setMessage("");
             setValidation(null);
             setFailures([]);
 
-            const result =
-                await generateTimetable(
-                    academicYearId,
-                    studentClassId
-                );
+            const job = await startGenerateTimetable(
+                targetAcademicYearId,
+                targetClassId
+            );
 
-            /*
-             * Backend returns { entries, failures }. A subject can
-             * fail to get any periods (e.g. "Matrices" getting 0 of
-             * its required hours because every eligible faculty was
-             * already at their weekly cap, or the week's periods were
-             * already used up by other subjects) without the overall
-             * call failing - it just means part of the timetable is
-             * incomplete. Show that clearly instead of only saying
-             * "successfully".
-             */
-            const entries = Array.isArray(result?.entries)
-                ? result.entries
-                : (Array.isArray(result) ? result : []);
+            if (!isMountedRef.current) return;
 
-            const generationFailures = Array.isArray(result?.failures)
-                ? result.failures
-                : [];
+            setJobStatus(job?.status || "QUEUED");
 
-
-            setTimetable(entries);
-
-            setFailures(generationFailures);
-
-
-            if (generationFailures.length > 0) {
-
-                setMessage(
-                    `Timetable generated, but ${generationFailures.length} `
-                        + `subject(s) could not be fully scheduled. `
-                        + `See the details below.`
-                );
-
-            } else {
-
-                setMessage(
-                    "Timetable generated successfully."
-                );
-            }
+            pollGenerationJob(
+                job.jobId,
+                targetClassId,
+                targetAcademicYearId,
+                Date.now()
+            );
 
         } catch (err) {
+
+            if (!isMountedRef.current) return;
+
+            const existingJobId = err.response?.data?.data?.jobId;
+            if (err.response?.status === 409 && existingJobId) {
+
+                const existingStatus =
+                    err.response?.data?.data?.status || "RUNNING";
+
+                setJobStatus(existingStatus);
+
+                pollGenerationJob(
+                    existingJobId,
+                    targetClassId,
+                    targetAcademicYearId,
+                    Date.now()
+                );
+
+                return;
+            }
 
             console.error(
                 "Unable to generate timetable:",
                 err
             );
 
+            setGenerating(false);
+            setJobStatus("");
             setError(
                 err.response?.data?.message ||
                 err.message ||
                 "Unable to generate timetable."
             );
-
-        } finally {
-
-            setGenerating(false);
-
         }
     };
 
@@ -767,7 +910,7 @@ const TimetableManagement = () => {
                 >
 
                     {generating
-                        ? "Generating..."
+                        ? (jobStatus ? `Generating... (${jobStatus})` : "Generating...")
                         : "Generate Timetable"}
 
                 </Button>

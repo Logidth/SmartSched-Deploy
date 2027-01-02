@@ -2,11 +2,16 @@ package com.smartsched.common.exception;
 
 import com.smartsched.common.response.ApiResponse;
 import com.smartsched.common.util.ResponseUtil;
+import com.smartsched.scheduler.job.DuplicateTimetableJobException;
+import com.smartsched.scheduler.job.TimetableJobStartResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.time.LocalDateTime;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -16,6 +21,32 @@ public class GlobalExceptionHandler {
             ResourceNotFoundException ex) {
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ResponseUtil.error(ex.getMessage()));
+    }
+
+    @ExceptionHandler(DuplicateTimetableJobException.class)
+    public ResponseEntity<ApiResponse<TimetableJobStartResponse>> handleDuplicateTimetableJob(
+            DuplicateTimetableJobException ex) {
+
+        TimetableJobStartResponse data = new TimetableJobStartResponse(
+                ex.getExistingJobId(),
+                ex.getExistingStatus()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiResponse<>(
+                        false,
+                        ex.getMessage(),
+                        data,
+                        LocalDateTime.now()
+                ));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Object>> handleAccessDenied(
+            AccessDeniedException ex) {
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ResponseUtil.error(ex.getMessage()));
     }
 

@@ -1,6 +1,7 @@
 com\smartsched\facultyavailability\entity\FacultyAvailability.class
 com\smartsched\facultyavailability\entity\FacultyAvailability$FacultyAvailabilityBuilder.class
 com\smartsched\scheduler\engine\SchedulerState.class
+com\smartsched\scheduler\job\TimetableJobService.class
 com\smartsched\substitute\service\impl\SubstituteServiceImpl.class
 com\smartsched\common\exception\ConflictException.class
 com\smartsched\subject\controller\SubjectController.class
@@ -60,6 +61,7 @@ com\smartsched\scheduler\constants\SchedulerConstants.class
 com\smartsched\subject\repository\SubjectRepository.class
 com\smartsched\common\validation\AcademicValidator.class
 com\smartsched\lecture\dto\LectureCompleteRequest.class
+com\smartsched\scheduler\job\DuplicateTimetableJobException.class
 com\smartsched\common\enums\NotificationAudience.class
 com\smartsched\notification\dto\NotificationResponse.class
 com\smartsched\scheduler\algorithm\ConstraintChecker.class
@@ -78,6 +80,7 @@ com\smartsched\scheduler\engine\SchedulerEngineImpl.class
 com\smartsched\notification\entity\Notification.class
 com\smartsched\lecture\repository\LectureLogRepository.class
 com\smartsched\scheduler\engine\SchedulerContext.class
+com\smartsched\scheduler\job\TimetableJobStartResponse.class
 com\smartsched\security\service\CurrentUserService.class
 com\smartsched\workload\dto\FacultyWorkloadResponse.class
 com\smartsched\facultyassignment\dto\FacultyAssignmentResponse$FacultyAssignmentResponseBuilder.class
@@ -90,6 +93,7 @@ com\smartsched\curriculum\dto\CurriculumRequest.class
 com\smartsched\scheduler\algorithm\CandidateGenerator.class
 com\smartsched\subject\service\impl\SubjectServiceImpl$1.class
 com\smartsched\progress\controller\ProgressController.class
+com\smartsched\scheduler\job\TimetableJobResponse.class
 com\smartsched\substitute\entity\SubstituteAssignment.class
 com\smartsched\curriculum\entity\Curriculum.class
 com\smartsched\scheduler\engine\SchedulerValidatorImpl.class
@@ -136,6 +140,7 @@ com\smartsched\subject\service\SubjectService.class
 com\smartsched\scheduler\optimizer\TimetableEvaluator.class
 com\smartsched\dashboard\dto\FacultyDashboardResponse$FacultyDashboardResponseBuilder.class
 com\smartsched\report\dto\LeaveReportResponse$LeaveReportResponseBuilder.class
+com\smartsched\scheduler\config\AsyncConfig.class
 com\smartsched\report\dto\FacultyWorkloadReportResponse.class
 com\smartsched\security\service\CustomUserDetails.class
 com\smartsched\lecture\entity\LectureLog.class
@@ -145,6 +150,7 @@ com\smartsched\scheduler\optimizer\SimulatedAnnealingOptimizer.class
 com\smartsched\common\enums\NotificationType.class
 com\smartsched\scheduler\engine\Slot.class
 com\smartsched\scheduler\engine\SlotFinder.class
+com\smartsched\scheduler\job\JobStatus.class
 com\smartsched\leave\dto\LeaveApprovalRequest.class
 com\smartsched\block\service\impl\BlockServiceImpl.class
 com\smartsched\subject\dto\SubjectRequest.class
@@ -187,12 +193,14 @@ com\smartsched\branch\mapper\BranchMapper.class
 com\smartsched\scheduler\dto\GenerateTimetableRequest.class
 com\smartsched\curriculumsubject\service\impl\CurriculumSubjectServiceImpl.class
 com\smartsched\room\dto\RoomResponse$RoomResponseBuilder.class
+com\smartsched\scheduler\job\TimetableJob.class
 com\smartsched\common\enums\FacultyDesignation.class
 com\smartsched\lecture\enums\LectureStatus.class
 com\smartsched\lecture\dto\LectureLogResponse$LectureLogResponseBuilder.class
 com\smartsched\block\service\BlockService.class
 com\smartsched\branch\dto\BranchResponse.class
 com\smartsched\curriculumsubject\dto\CurriculumSubjectResponse.class
+com\smartsched\scheduler\job\TimetableJob$TimetableJobBuilder.class
 com\smartsched\scheduler\engine\SchedulerEngine.class
 com\smartsched\branch\service\impl\BranchServiceImpl.class
 com\smartsched\leave\enums\LeaveType.class
@@ -215,6 +223,7 @@ com\smartsched\facultyassignment\dto\CreateFacultyAssignmentRequest.class
 com\smartsched\room\controller\RoomController.class
 com\smartsched\workload\entity\FacultyWorkload.class
 com\smartsched\principal\dto\CreateHodRequest.class
+com\smartsched\scheduler\job\TimetableJobResponse$TimetableJobResponseBuilder.class
 com\smartsched\common\exception\BadRequestException.class
 com\smartsched\substitute\dto\SubstituteResponse$SubstituteResponseBuilder.class
 com\smartsched\branch\dto\BranchRequest.class
@@ -241,6 +250,7 @@ com\smartsched\regulation\service\impl\RegulationServiceImpl.class
 com\smartsched\attendance\repository\FacultyAttendanceRepository.class
 com\smartsched\scheduler\dto\HodTimetableHistoryResponse.class
 com\smartsched\report\dto\FacultyWorkloadReportResponse$FacultyWorkloadReportResponseBuilder.class
+com\smartsched\scheduler\job\TimetableJobRunner.class
 com\smartsched\notification\entity\Notification$NotificationBuilder.class
 com\smartsched\faculty\controller\FacultyController.class
 com\smartsched\common\exception\BusinessException.class
@@ -257,6 +267,7 @@ com\smartsched\faculty\dto\FacultyCredentialsRequest.class
 com\smartsched\leave\repository\LeaveRequestRepository.class
 com\smartsched\principal\dto\ResetPasswordRequest.class
 com\smartsched\security\service\CustomUserDetailsService.class
+com\smartsched\scheduler\job\TimetableJobRegistry.class
 com\smartsched\principal\service\PrincipalUserService.class
 com\smartsched\faculty\repository\FacultyRepository.class
 com\smartsched\leave\dto\LeaveResponse$LeaveResponseBuilder.class

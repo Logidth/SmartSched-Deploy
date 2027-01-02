@@ -3,16 +3,22 @@ package com.smartsched.scheduler.controller;
 
 import com.smartsched.academicyear.entity.AcademicYear;
 import com.smartsched.common.response.ApiResponse;
+import com.smartsched.common.util.ResponseUtil;
 import com.smartsched.facultyassignment.entity.FacultyAssignment;
 import com.smartsched.facultyassignment.repository.FacultyAssignmentRepository;
 import com.smartsched.scheduler.dto.*;
 import com.smartsched.scheduler.entity.TimetableEntry;
+import com.smartsched.scheduler.job.TimetableJob;
+import com.smartsched.scheduler.job.TimetableJobResponse;
+import com.smartsched.scheduler.job.TimetableJobService;
+import com.smartsched.scheduler.job.TimetableJobStartResponse;
 import com.smartsched.scheduler.repository.TimetableEntryRepository;
 import com.smartsched.scheduler.service.SchedulerService;
 import com.smartsched.studentclass.entity.StudentClass;
 import com.smartsched.subject.entity.Subject;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,6 +31,35 @@ import java.util.List;
 public class SchedulerController {
 
     private final SchedulerService schedulerService;
+    private final TimetableJobService timetableJobService;
+
+
+    @PostMapping("/generate-async")
+    public ResponseEntity<ApiResponse<TimetableJobStartResponse>> generateTimetableAsync(
+            @Valid @RequestBody GenerateTimetableRequest request) {
+
+        TimetableJob job = timetableJobService.start(request);
+
+        TimetableJobStartResponse data = new TimetableJobStartResponse(
+                job.getJobId(),
+                job.getStatus()
+        );
+
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(ResponseUtil.success("Timetable generation job queued", data));
+    }
+
+    @GetMapping("/jobs/{jobId}")
+    public ApiResponse<TimetableJobResponse> getGenerationJob(
+            @PathVariable String jobId) {
+
+        TimetableJob job = timetableJobService.getJob(jobId);
+
+        return ResponseUtil.success(
+                "Timetable generation job status retrieved",
+                TimetableJobResponse.from(job)
+        );
+    }
 
 
     @PostMapping("/generate")

@@ -54,6 +54,33 @@ export const submitTimetable = async ({
     return response.data;
 };
 
+export const startGenerateTimetable = async (
+    academicYearId,
+    studentClassId
+) => {
+
+    const response = await api.post(
+        `${BASE_URL}/generate-async`,
+        {
+            academicYearId: Number(academicYearId),
+            studentClassId: Number(studentClassId)
+        }
+    );
+
+    return response.data.data;
+};
+
+
+export const getGenerationJob = async (jobId) => {
+
+    const response = await api.get(
+        `${BASE_URL}/jobs/${encodeURIComponent(jobId)}`
+    );
+
+    return response.data.data;
+};
+
+
 export const generateTimetable = async (
     academicYearId,
     studentClassId

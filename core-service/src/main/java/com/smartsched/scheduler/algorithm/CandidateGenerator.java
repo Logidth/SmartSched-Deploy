@@ -11,6 +11,7 @@ import com.smartsched.scheduler.enums.WorkingDay;
 import com.smartsched.studentclass.entity.StudentClass;
 import com.smartsched.subject.entity.Subject;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class CandidateGenerator {
@@ -108,17 +110,13 @@ public class CandidateGenerator {
         if (currentWeeklyLoad + requiredPeriods
                 > faculty.getMaxWeeklyHours()) {
 
-            System.out.println(
-                    "[REJECT] Weekly Faculty Limit | "
-                            + subject.getSubjectCode()
-                            + " | "
-                            + faculty.getName()
-                            + " Assigned="
-                            + currentWeeklyLoad
-                            + "/"
-                            + faculty.getMaxWeeklyHours()
-                            + " Required="
-                            + requiredPeriods
+            log.debug(
+                    "[REJECT] Weekly Faculty Limit | {} | {} Assigned={}/{} Required={}",
+                    subject.getSubjectCode(),
+                    faculty.getName(),
+                    currentWeeklyLoad,
+                    faculty.getMaxWeeklyHours(),
+                    requiredPeriods
             );
 
             return candidates;
@@ -151,17 +149,13 @@ public class CandidateGenerator {
             if (facultyDayLoad + requiredPeriods
                     > schedulerConfig.getMaxFacultyPeriodsPerDay()) {
 
-                System.out.println(
-                        "[REJECT] Daily Faculty Limit | "
-                                + subject.getSubjectCode()
-                                + " | "
-                                + faculty.getName()
-                                + " | "
-                                + day
-                                + " Current="
-                                + facultyDayLoad
-                                + " Required="
-                                + requiredPeriods
+                log.debug(
+                        "[REJECT] Daily Faculty Limit | {} | {} | {} Current={} Required={}",
+                        subject.getSubjectCode(),
+                        faculty.getName(),
+                        day,
+                        facultyDayLoad,
+                        requiredPeriods
                 );
 
                 continue;
@@ -211,11 +205,10 @@ public class CandidateGenerator {
 
                     if (subjectDayCount >= 2) {
 
-                        System.out.println(
-                                "[REJECT] Subject Daily Limit | "
-                                        + subject.getSubjectCode()
-                                        + " "
-                                        + day
+                        log.debug(
+                                "[REJECT] Subject Daily Limit | {} {}",
+                                subject.getSubjectCode(),
+                                day
                         );
 
                         continue;
@@ -237,13 +230,11 @@ public class CandidateGenerator {
                             startPeriod
                     )) {
 
-                        System.out.println(
-                                "[REJECT] Adjacent Subject | "
-                                        + subject.getSubjectCode()
-                                        + " "
-                                        + day
-                                        + " P"
-                                        + startPeriod
+                        log.debug(
+                                "[REJECT] Adjacent Subject | {} {} P{}",
+                                subject.getSubjectCode(),
+                                day,
+                                startPeriod
                         );
 
                         continue;
@@ -315,13 +306,11 @@ public class CandidateGenerator {
                                 state
                         )) {
 
-                            System.out.println(
-                                    "[REJECT] Clash | "
-                                            + subject.getSubjectCode()
-                                            + " "
-                                            + day
-                                            + " P"
-                                            + currentPeriod
+                            log.debug(
+                                    "[REJECT] Clash | {} {} P{}",
+                                    subject.getSubjectCode(),
+                                    day,
+                                    currentPeriod
                             );
 
                             available = false;

@@ -1,1 +1,4 @@
+com\smartsched\scheduler\job\TimetableJobServiceTest.class
+com\smartsched\scheduler\job\TimetableJobRunnerTest.class
 com\smartsched\CoreServiceApplicationTests.class
+com\smartsched\scheduler\job\TimetableJobRegistryTest.class

@@ -9,8 +9,10 @@ import com.smartsched.scheduler.enums.WorkingDay;
 import com.smartsched.studentclass.entity.StudentClass;
 import com.smartsched.subject.entity.Subject;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ConstraintChecker {
@@ -46,12 +48,11 @@ public class ConstraintChecker {
         // FIX: Check room type compatibility with subject type
         // This prevents theory subjects from being allocated to lab rooms and vice versa
         if (!validator.isRoomTypeCompatible(subject, room)) {
-            System.out.println(
-                    "[REJECT] Room Type Incompatible | "
-                            + subject.getSubjectCode()
-                            + " | "
-                            + "Subject requires Lab: " + subject.getRequiresLabRoom()
-                            + " | Room Type: " + room.getRoomType()
+            log.debug(
+                    "[REJECT] Room Type Incompatible | {} | Subject requires Lab: {} | Room Type: {}",
+                    subject.getSubjectCode(),
+                    subject.getRequiresLabRoom(),
+                    room.getRoomType()
             );
             return false;
         }
